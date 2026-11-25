@@ -1,0 +1,58 @@
+/*
+ * CommerceCare Swiss Design System Tokens
+ * Anchor: Swiss — Pure white (#FFFFFF) & cool neutral (#F7F7F8) surfaces,
+ * single neo-grotesque sans family (Inter / Helvetica Neue),
+ * deliberate Yves Klein Blue (#002FA7) accent, 1px hairline rules,
+ * zero shadows, zero grain, left-aligned architectural grid.
+ */
+:root {
+  /* Surfaces */
+  --surface-white: #FFFFFF;
+  --surface-neutral: #F7F7F8;
+  --surface-subtle: #EFEFF2;
+  --surface-ink: #0F0F12;
+
+  /* Ink */
+  --ink-primary: #0F0F12;
+  --ink-secondary: #3F3F46;
+  --ink-muted: #6E6E77;
+  --ink-on-accent: #FFFFFF;
+
+  /* Accent (Yves Klein Blue — used deliberately) */
+  --accent-klein: #002FA7;
+  --accent-klein-hover: #00227A;
+  --accent-klein-tint: #EEF2FB;
+  --accent-klein-border: #B8C7EE;
+
+  /* Semantic Status & Alerts (Restrained hairline indicators) */
+  --status-success-ink: #14532D;
+  --status-success-dot: #15803D;
+  --status-success-bg: #F3FAF5;
+  --status-success-border: #C4E5CE;
+
+  --status-warn-ink: #78350F;
+  --status-warn-dot: #B45309;
+  --status-warn-bg: #FEF9EC;
+  --status-warn-border: #F2D694;
+
+  --status-danger-ink: #991B1B;
+  --status-danger-dot: #C81E1E;
+  --status-danger-bg: #FEF2F2;
+  --status-danger-border: #F5C2C2;
+
+  /* Hairline Borders */
+  --border-hairline: #E2E2E6;
+  --border-strong: #C7C7CE;
+  --border-ink: #0F0F12;
+
+  /* Typography — Single Sans Family */
+  --font-sans: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+  /* Architectural Geometry */
+  --radius-none: 0px;
+  --radius-sharp: 2px;
+
+  /* Crisp Motion */
+  --ease-swiss: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 140ms;
+}

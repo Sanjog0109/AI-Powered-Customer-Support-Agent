@@ -1,0 +1,350 @@
+openapi: 3.0.3
+info:
+  title: CommerceCare Support API
+  version: 1.0.0
+  description: >
+    REST API for CommerceCare customer support, Gemini AI agent orchestration,
+    local return-policy retrieval, simulated refund processing, and staff review.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local API server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+        meta:
+          type: object
+          properties:
+            requestId:
+              type: string
+paths:
+  /auth/register:
+    post:
+      summary: Register a new customer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '201': { description: Customer registered }
+        '409': { description: Email already exists }
+  /auth/login:
+    post:
+      summary: Sign in and receive JWT access token + HttpOnly refresh cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token cookie and issue new access token
+      responses:
+        '200': { description: Token rotated }
+        '401': { description: Invalid or expired refresh session }
+  /auth/logout:
+    post:
+      summary: Revoke refresh session and clear cookie
+      responses:
+        '200': { description: Logged out }
+  /auth/me:
+    get:
+      summary: Get authenticated user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Authenticated user profile }
+  /dashboard:
+    get:
+      summary: Get authenticated customer dashboard summary
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Customer dashboard data }
+  /orders:
+    get:
+      summary: List paginated orders owned by authenticated customer
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 15 }
+      responses:
+        '200': { description: Paginated customer orders }
+  /orders/{orderId}:
+    get:
+      summary: Get a single order owned by authenticated customer
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Order details }
+        '404': { description: Order not found }
+  /tickets:
+    get:
+      summary: List authenticated customer's tickets
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Paginated tickets }
+    post:
+      summary: Create a support ticket
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, description, category]
+              properties:
+                subject: { type: string }
+                description: { type: string }
+                category: { type: string, enum: [ORDER_STATUS, DELIVERY, RETURN_REFUND, PAYMENT, PRODUCT, ACCOUNT, OTHER] }
+                orderId: { type: string, format: uuid, nullable: true }
+      responses:
+        '201': { description: Ticket created }
+  /tickets/{ticketId}:
+    get:
+      summary: Get customer-visible ticket detail
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Ticket details }
+        '404': { description: Ticket not found }
+  /tickets/{ticketId}/messages:
+    get:
+      summary: List customer-visible conversation messages
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Messages list }
+    post:
+      summary: Send customer message and run AI support turn
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+      responses:
+        '201': { description: Message saved and AI response returned }
+        '503': { description: AI provider unavailable (customer message saved) }
+  /tickets/{ticketId}/refunds/quote:
+    post:
+      summary: Validate eligibility and compute non-mutating refund quote
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, reason]
+              properties:
+                orderId: { type: string, format: uuid }
+                amount: { type: number }
+                reason: { type: string }
+      responses:
+        '200': { description: Refund quote }
+  /tickets/{ticketId}/refunds:
+    post:
+      summary: Submit explicitly confirmed refund request (requires Idempotency-Key)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, amount, reason]
+              properties:
+                orderId: { type: string, format: uuid }
+                amount: { type: number }
+                reason: { type: string }
+                quoteId: { type: string }
+      responses:
+        '201': { description: Refund created (PROCESSED or PENDING_REVIEW) }
+        '200': { description: Idempotent replay of prior outcome }
+        '409': { description: Idempotency key conflict }
+        '422': { description: Rejected by policy }
+  /refunds:
+    get:
+      summary: List refunds requested by authenticated customer
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Paginated refunds }
+  /refunds/{refundId}:
+    get:
+      summary: Get single refund detail and timeline
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: refundId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Refund details }
+  /staff/tickets:
+    get:
+      summary: Search, filter, and paginate staff ticket queue
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Staff ticket queue }
+  /staff/tickets/{ticketId}:
+    get:
+      summary: Staff view of ticket with customer context and internal notes
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Staff ticket detail }
+    patch:
+      summary: Update ticket status, priority, or staff assignee
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Ticket updated }
+  /staff/tickets/{ticketId}/notes:
+    post:
+      summary: Add a private staff-only internal note
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201': { description: Internal note created }
+  /staff/escalations:
+    get:
+      summary: List and filter staff escalation queue
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Escalations list }
+  /staff/escalations/{escalationId}:
+    get:
+      summary: Get escalation detail with policy evidence and linked refund
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: escalationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Escalation detail }
+  /staff/escalations/{escalationId}/decision:
+    post:
+      summary: Approve, reject, or request information for an escalation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: escalationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Escalation decision recorded }
+  /staff/refunds/{refundId}/decision:
+    post:
+      summary: Approve or reject a pending high-value refund with server revalidation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: refundId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Refund decision processed }
+  /staff/audit-events:
+    get:
+      summary: Admin-only sanitized audit event log
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Audit events }
+  /health/live:
+    get:
+      summary: Process liveness check
+      responses:
+        '200': { description: Live }
+  /health/ready:
+    get:
+      summary: Database readiness check
+      responses:
+        '200': { description: Ready }
+        '503': { description: Database unavailable }
