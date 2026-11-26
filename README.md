@@ -69,48 +69,52 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-  participant U as Customer
-  participant W as React Web App
-  participant A as Express API
-  participant D as PostgreSQL
-  participant G as AI Provider (Gemini / Mock)
-  participant T as Allowlisted Tool Handler
-  participant ST as Support Staff
+    participant U as Customer
+    participant W as React Web App
+    participant A as Express API
+    participant D as PostgreSQL
+    participant G as AI Provider
+    participant T as Tool Handler
+    participant ST as Support Staff
 
-  U->>W: Send message in support ticket
-  W->>A: POST /api/v1/tickets/:id/messages
-  A->>A: Verify JWT, CUSTOMER role & ticket ownership
-  A->>D: Save CUSTOMER_VISIBLE message
-  A->>D: Load bounded conversation history (excludes internal notes)
-  A->>G: System prompt + bounded history + tool declarations
-  G-->>A: Text reply or tool call proposal
+    U->>W: Send message in support ticket
+    W->>A: POST ticket message
+    A->>A: Verify JWT and ticket ownership
+    A->>D: Save customer message
+    A->>D: Load conversation history
+    A->>G: Send prompt, history and tool declarations
+    G-->>A: Text reply or tool call proposal
 
-  alt Read-only lookup / policy retrieval
-    A->>T: Validate tool name & Zod args; inject req.user.id
-    T->>D: Query owned order or search policy/return-policy.md
-    T-->>A: Sanitized tool result
-    A->>G: Return function response
-    G-->>A: Final grounded reply with policy sources
-  else Refund preparation (process_refund)
-    A->>T: Validate ownership, DELIVERED status, 30-day window & balance
-    T-->>A: Non-mutating quote + CONFIRM_REFUND card descriptor
-    A-->>W: Persist AI message + structured actions[]
-    U->>W: Click "Confirm refund request"
-    W->>A: POST /api/v1/tickets/:id/refunds (Idempotency-Key)
-    A->>D: Lock order row FOR UPDATE & re-verify policy/balance
-    alt Amount <= INR 5,000
-      A->>D: Create PROCESSING refund + AuditEvent
-      A->>A: Invoke SimulatedRefundProvider
-      A->>D: Transition to PROCESSED + AuditEvent
-    else Amount > INR 5,000
-      A->>D: Create PENDING_REVIEW refund + OPEN Escalation
-      ST->>W: Open /staff/escalations/:id & review policy snapshot
-      ST->>A: POST /api/v1/staff/escalations/:id/decision
-      A->>D: Revalidate policy/balance & execute or reject simulated refund
+    alt Read-only lookup or policy retrieval
+        A->>T: Validate tool name and arguments
+        T->>D: Query owned order or return policy
+        T-->>A: Sanitized tool result
+        A->>G: Return function response
+        G-->>A: Final grounded reply
+    else Refund preparation
+        A->>T: Validate refund eligibility
+        T-->>A: Return refund quote
+        A-->>W: Return confirmation card
+        U->>W: Confirm refund request
+        W->>A: Submit refund with Idempotency-Key
+        A->>D: Lock order and verify balance
+
+        alt Amount <= INR 5000
+            A->>D: Create processing refund
+            A->>A: Invoke simulated refund provider
+            A->>D: Mark refund as processed
+        else Amount > INR 5000
+            A->>D: Create pending review refund
+            A->>D: Create staff escalation
+            ST->>W: Review escalation
+            ST->>A: Submit approval or rejection
+            A->>D: Revalidate and execute or reject
+        end
     end
-  end
-  A-->>W: Updated messages, timeline, and refund/escalation state
+
+    A-->>W: Return updated messages and refund status
 ```
+
 
 > See also [docs/architecture.md](docs/architecture.md) for trust boundaries.
 
